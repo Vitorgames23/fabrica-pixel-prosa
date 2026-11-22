@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Central de produção Pixel Prosa: roteiros, agenda, biblioteca e backup. Funciona no GitHub Pages, sem chave de API.">
+  <title>Central de Produção | Fábrica Pixel Prosa</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Pular para o conteúdo</a>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Navegação principal">
+      <a class="brand" href="app.html" aria-label="Início da fábrica">
+        <span class="brand-mark" aria-hidden="true">PP</span>
+        <span><strong>Fábrica do Vitor</strong><small>PIXEL PROSA · CENTRAL</small></span>
+      </a>
+      <div class="nav-label">ESPAÇO DE TRABALHO</div>
+      <nav class="nav" aria-label="Seções">
+        <button type="button" class="nav-button active" data-view="dashboard" aria-current="page"><span aria-hidden="true">◫</span> Visão geral</button>
+        <button type="button" class="nav-button" data-view="studio"><span aria-hidden="true">✎</span> Estúdio de roteiros</button>
+        <button type="button" class="nav-button" data-view="library"><span aria-hidden="true">▤</span> Biblioteca <span class="nav-count" id="nav-count">0</span></button>
+        <button type="button" class="nav-button" data-view="schedule"><span aria-hidden="true">▦</span> Agenda dos canais</button>
+        <button type="button" class="nav-button" data-view="settings"><span aria-hidden="true">⚙</span> Dados e backup</button>
+      </nav>
+      <div class="side-bottom"><span class="status-led" aria-hidden="true"></span> Modo local · GitHub Pages<br><a href="index.html">Site oficial ↗</a></div>
+    </aside>
+    <main id="main" class="main">
+      <header class="topbar">
+        <div><span class="eyebrow">CENTRAL EDITORIAL</span><h1 id="page-title">Visão geral</h1></div>
+        <div class="top-actions"><span class="date-pill" id="today">—</span><button class="button primary" id="quick-create" type="button">+ Novo roteiro</button></div>
+      </header>
+      <div class="notice" role="status"><strong>Funciona no navegador.</strong> Os rascunhos ficam neste aparelho; não há publicação automática, pesquisa ao vivo ou IA conectada. Faça backups regularmente.</div>
+      <section class="view" data-panel="dashboard" aria-labelledby="dash-heading">
+        <div class="section-heading"><div><h2 id="dash-heading">Painel de produção</h2><p>Acompanhe o progresso dos seus canais.</p></div><span class="chip">3 canais</span></div>
+        <div class="stats">
+          <article class="stat"><span>Projetos salvos</span><strong id="stat-total">0</strong><small>Rascunhos locais</small></article>
+          <article class="stat"><span>Prontos</span><strong id="stat-ready">0</strong><small>Marcados “Pronto”</small></article>
+          <article class="stat"><span>Publicados</span><strong id="stat-published">0</strong><small>Registro manual</small></article>
+          <article class="stat"><span>Na fila</span><strong id="stat-pending">0</strong><small>Ideia, roteiro ou revisão</small></article>
+        </div>
+        <div class="columns">
+          <div class="card"><div class="card-heading"><h3>Canais e horários</h3><button class="text-button" type="button" data-jump="schedule">Ver agenda →</button></div><div id="channel-overview"></div></div>
+          <div class="card"><div class="card-heading"><h3>Produção recente</h3><button class="text-button" type="button" data-jump="library">Ver tudo →</button></div><div id="recent-list" class="list"></div></div>
+        </div>
+        <div class="card action-card"><div><h3>Seu próximo vídeo começa aqui</h3><p>Crie a estrutura editorial, ajuste a narração, confira a duração e exporte o pacote.</p></div><button class="button primary" type="button" data-jump="studio">Abrir estúdio →</button></div>
+      </section>
+      <section class="view" data-panel="studio" aria-labelledby="studio-heading" hidden>
+        <div class="section-heading"><div><h2 id="studio-heading">Estúdio de roteiros</h2><p>Planeje, escreva e exporte. O texto continua editável.</p></div><span id="save-indicator" class="chip">Novo projeto</span></div>
+        <form id="draft-form" autocomplete="off">
+          <div class="card">
+            <div class="form-grid">
+              <label>Canal <select id="channel" required><option value="pixel">Pixel Prosa</option><option value="games">Vitor Games</option><option value="max">Vitormax tv</option></select></label>
+              <label>Data planejada <input type="date" id="planned-date" required></label>
+              <label>Tipo de conteúdo <select id="format"><option value="teoria">Teoria / detalhes</option><option value="noticia">Novidades / notícia</option><option value="guia">Guia / dicas</option><option value="review">Review sem spoilers</option><option value="livre">Livre</option></select></label>
+              <label>Etapa <select id="status"><option value="idea">Ideia</option><option value="script">Roteiro</option><option value="review">Revisão</option><option value="ready">Pronto</option><option value="published">Publicado (manual)</option></select></label>
+              <label class="wide">Assunto do vídeo <input id="topic" maxlength="180" required placeholder="Ex.: Detalhes do próximo trailer de GTA 6"></label>
+              <label class="wide">Título sugerido <input id="title" maxlength="180" placeholder="Título para o YouTube"></label>
+              <label class="wide">Descrição para o YouTube <textarea id="description" rows="3" placeholder="Resumo, créditos e fontes consultadas"></textarea></label>
+              <label class="wide">Fontes e observações <textarea id="notes" rows="3" placeholder="Links oficiais, fatos confirmados e hipóteses separadas"></textarea></label>
+            </div>
+            <div class="form-actions"><button class="button secondary" id="generate-template" type="button">Criar estrutura de roteiro</button><button class="button secondary" id="copy-prompt" type="button">Copiar prompt para IA</button></div>
+            <p class="hint">A estrutura contém campos para completar; não inventa notícias nem pesquisa trailers.</p>
+          </div>
+          <div class="card editor-card">
+            <div class="card-heading"><h3>Narração / roteiro</h3><span class="counter" id="word-counter" aria-live="polite">0 palavras</span></div>
+            <label class="sr-only" for="script">Texto da narração</label>
+            <textarea id="script" class="script-editor" spellcheck="true" placeholder="Escreva o roteiro ou clique em ‘Criar estrutura de roteiro’..."></textarea>
+            <div class="editor-metrics"><span id="duration-counter">Estimativa: 0:00</span><span id="target-counter">Meta do canal: 330–390 palavras</span><span id="word-hint">Preencha o roteiro para medir.</span></div>
+            <div class="form-actions">
+              <button class="button primary" type="submit">Salvar projeto</button>
+              <button class="button secondary" type="button" id="export-txt">Baixar TXT</button>
+              <button class="button secondary" type="button" id="export-package">Baixar pacote JSON</button>
+              <button class="button danger-text" type="button" id="new-project">Limpar editor</button>
+            </div>
+          </div>
+        </form>
+      </section>
+      <section class="view" data-panel="library" aria-labelledby="library-heading" hidden>
+        <div class="section-heading"><div><h2 id="library-heading">Biblioteca</h2><p>Projetos salvos neste navegador. Edite ou exporte quando precisar.</p></div><button class="button secondary" id="library-backup" type="button">Exportar biblioteca</button></div>
+        <div class="card"><div class="filter-row"><label>Pesquisar <input id="search-drafts" placeholder="Título ou assunto"></label><label>Canal <select id="filter-channel"><option value="all">Todos</option><option value="pixel">Pixel Prosa</option><option value="games">Vitor Games</option><option value="max">Vitormax tv</option></select></label><label>Etapa <select id="filter-status"><option value="all">Todas</option><option value="idea">Ideia</option><option value="script">Roteiro</option><option value="review">Revisão</option><option value="ready">Pronto</option><option value="published">Publicado</option></select></label></div><div id="library-list" class="library-list"></div></div>
+      </section>
+      <section class="view" data-panel="schedule" aria-labelledby="schedule-heading" hidden>
+        <div class="section-heading"><div><h2 id="schedule-heading">Agenda de publicação</h2><p>Planejamento editorial em horário de Brasília, sem agendamento automático.</p></div></div>
+        <div id="schedule-channels" class="schedule-channels"></div>
+        <div class="card"><div class="card-heading"><h3>Próximos projetos</h3><span class="chip">Por data planejada</span></div><div id="schedule-projects"></div></div>
+      </section>
+      <section class="view" data-panel="settings" aria-labelledby="settings-heading" hidden>
+        <div class="section-heading"><div><h2 id="settings-heading">Dados, backup e segurança</h2><p>Seu conteúdo continua sob seu controle.</p></div></div>
+        <div class="card settings-block"><h3>Backup completo</h3><p>Exporta todos os projetos em JSON. Guarde o arquivo antes de limpar dados do Chrome ou trocar de celular.</p><div class="form-actions"><button class="button primary" id="backup-all" type="button">Baixar backup JSON</button><label class="button secondary file-label">Importar backup JSON <input type="file" id="import-backup" accept=".json,application/json" hidden></label></div><p class="hint" id="storage-info">Armazenamento local deste navegador.</p></div>
+        <div class="card settings-block"><h3>Publicação e IA</h3><p>Esta versão funciona sem servidor e sem chave secreta. Copie o prompt para uma IA, depois cole o roteiro gerado no editor. Para publicar diretamente no YouTube, será necessária uma integração OAuth fora destas páginas estáticas.</p><p><a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">Abrir YouTube Studio ↗</a> · <a href="privacidade.html">Privacidade</a> · <a href="termos.html">Termos</a></p></div>
+        <div class="card settings-block"><h3>Excluir projetos locais</h3><p>Apaga os projetos apenas deste navegador. Exporte um backup antes de prosseguir.</p><button class="button danger" id="delete-all" type="button">Excluir todos os projetos</button></div>
+      </section>
+      <footer class="footer">Fábrica do Vitor · GitHub Pages · v2.0 · <a href="index.html">Site oficial</a> · <a href="privacidade.html">Privacidade</a></footer>
+    </main>
+  </div>
+  <div role="status" aria-live="polite" class="toast" id="toast" hidden></div>
+  <noscript><div class="no-js">Ative o JavaScript para utilizar o painel. <a href="index.html">Voltar para o início.</a></div></noscript>
+</body>
+</html>

@@ -1,0 +1,11 @@
+ATUALIZAÇÃO COMPLEMENTAR, SEM SUBSTITUIR A FÁBRICA QUE ENVIA VÍDEOS
+
+1. Extraia este ZIP.
+2. No repositório https://github.com/Vitorgames23/fabrica-pixel-prosa selecione Add file > Upload files.
+3. Adicione apenas os arquivos extraídos (nenhum é index.html).
+4. NÃO exclua nem substitua arquivos que já existem, especialmente os do publicador OAuth/YouTube.
+5. Confira as mudanças antes de confirmar Commit changes.
+6. Após publicar, abra: https://vitorgames23.github.io/fabrica-pixel-prosa/app.html
+
+IMPORTANTE: o GitHub recusou a gravação direta pelo conector (403). Este ZIP ainda não foi publicado.
+A central de roteiros não faz upload automático: mantém intacta a integração original, que pode estar em outro ambiente.
