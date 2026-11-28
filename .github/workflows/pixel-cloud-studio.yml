@@ -2,7 +2,7 @@ name: Pixel Prosa - executor independente
 on:
   push:
     branches: [main]
-    paths: ['cloud-studio/worker.py', '.github/workflows/pixel-cloud-studio.yml']
+    paths: ['cloud-studio/worker.py', 'cloud-studio/editorial_v2.py', '.github/workflows/pixel-cloud-studio.yml']
   workflow_dispatch:
     inputs:
       mode:
@@ -27,6 +27,13 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg espeak fonts-dejavu-core
+          python3 -m venv .studio-venv
+          .studio-venv/bin/pip install piper-tts Pillow
+          mkdir -p voice
+          BASE=https://huggingface.co/rhasspy/piper-voices/resolve/e9ab671f2a0e50a701b34361136ba3e6a3a9eb0c/pt/pt_BR/cadu/medium
+          for file in MODEL_CARD pt_BR-cadu-medium.onnx pt_BR-cadu-medium.onnx.json; do
+            curl -fL --retry 2 "$BASE/$file" -o "voice/$file"
+          done
       - name: Executar e verificar prévia
         env:
           EVENT: ${{ github.event_name }}
@@ -34,9 +41,9 @@ jobs:
         run: |
           set -eu
           if [ "$EVENT" = push ] || [ "$MODE" = self-test ]; then
-            python3 cloud-studio/worker.py --self-test
+            .studio-venv/bin/python cloud-studio/editorial_v2.py --model voice/pt_BR-cadu-medium.onnx --self-test
           else
-            python3 cloud-studio/worker.py
+            .studio-venv/bin/python cloud-studio/editorial_v2.py --model voice/pt_BR-cadu-medium.onnx
           fi
       - name: Guardar somente relatório técnico
         if: always()
@@ -54,5 +61,8 @@ jobs:
           path: |
             cloud-output/narration.wav
             cloud-output/preview.mp4
+            cloud-output/captions.srt
+            cloud-output/thumbnail.png
+            cloud-output/rights.json
           if-no-files-found: ignore
           retention-days: 1
