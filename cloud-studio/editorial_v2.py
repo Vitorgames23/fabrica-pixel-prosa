@@ -59,7 +59,14 @@ def main():
         concat=work/'concat.txt'; concat.write_text(''.join(f"file '{i:03}.mp4'\n" for i in range(len(pieces))))
         raw=out/'raw.mp4'; video=out/'preview.mp4'
         run(['ffmpeg','-nostdin','-y','-v','error','-f','concat','-safe','0','-i',str(concat),'-c','copy',str(raw)])
-        run(['ffmpeg','-nostdin','-y','-v','error','-i',str(raw),'-c:v','copy','-af','loudnorm=I=-15:TP=-1:LRA=11','-c:a','aac','-ar','48000','-ac','2',str(video)])
+        # Measure the assembled track, then normalize with AAC overshoot headroom.
+        _,measure=run(['ffmpeg','-nostdin','-hide_banner','-i',str(raw),'-map','0:a:0','-af','loudnorm=I=-15:TP=-2.5:LRA=11:print_format=json','-f','null','-'])
+        stats=re.findall(r'\{\s*"input_i".*?\}',measure,re.S)
+        if not stats: raise ValueError('First-pass loudness measurement missing')
+        measured=json.loads(stats[-1])
+        filt='loudnorm=I=-15:TP=-2.5:LRA=11:measured_I={input_i}:measured_TP={input_tp}:measured_LRA={input_lra}:measured_thresh={input_thresh}:offset={target_offset}:linear=true'.format(**measured)
+        run(['ffmpeg','-nostdin','-y','-v','error','-i',str(raw),'-map','0:v:0','-map','0:a:0','-c:v','copy','-af',filt,'-c:a','aac','-b:a','192k','-ar','48000','-ac','2',str(video)])
+        r['normalization']={'method':'two_pass','target_lufs':-15,'target_true_peak_dbtp':-2.5,'first_pass':measured,'final_peak_limit_dbtp':-1}
         run(['ffmpeg','-nostdin','-y','-v','error','-i',str(video),'-vn','-c:a','pcm_s16le',str(out/'narration.wav')])
         (out/'captions.srt').write_text('\n\n'.join(f"{i+1}\n{timestamp(x['start'])} --> {timestamp(x['end'])}\n{x['text']}" for i,x in enumerate(timeline))+'\n',encoding='utf-8')
         (out/'thumbnail.png').write_bytes((work/'000.png').read_bytes())
