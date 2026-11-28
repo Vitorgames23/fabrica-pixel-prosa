@@ -1,0 +1,58 @@
+name: Pixel Prosa - executor independente
+on:
+  push:
+    branches: [main]
+    paths: ['cloud-studio/worker.py', '.github/workflows/pixel-cloud-studio.yml']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Teste técnico ou prévia de roteiro público aprovado'
+        type: choice
+        options: [self-test, draft]
+        default: self-test
+  schedule:
+    - cron: '17 15 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: pixel-cloud-studio
+  cancel-in-progress: false
+jobs:
+  execute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar ferramentas livres
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg espeak fonts-dejavu-core
+      - name: Executar e verificar prévia
+        env:
+          EVENT: ${{ github.event_name }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -eu
+          if [ "$EVENT" = push ] || [ "$MODE" = self-test ]; then
+            python3 cloud-studio/worker.py --self-test
+          else
+            python3 cloud-studio/worker.py
+          fi
+      - name: Guardar somente relatório técnico
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixel-cloud-qa-${{ github.run_id }}
+          path: cloud-output/report.json
+          if-no-files-found: warn
+          retention-days: 1
+      - name: Guardar prévia de teste ou roteiro expressamente público
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixel-cloud-preview-${{ github.run_id }}
+          path: |
+            cloud-output/narration.wav
+            cloud-output/preview.mp4
+          if-no-files-found: ignore
+          retention-days: 1
