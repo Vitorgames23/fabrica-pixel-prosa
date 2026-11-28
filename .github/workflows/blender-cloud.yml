@@ -1,0 +1,61 @@
+name: Blender - renderizacao independente
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/blender-cloud.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Instalar Blender e FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender ffmpeg
+          blender --version
+      - name: Renderizar cena sintetica sem interface grafica
+        run: |
+          cat > /tmp/blender_test.py <<'PY'
+          import bpy
+          bpy.ops.wm.read_factory_settings(use_empty=True)
+          scene = bpy.context.scene
+          scene.render.engine = 'CYCLES'
+          scene.cycles.device = 'CPU'
+          scene.cycles.samples = 8
+          bpy.ops.mesh.primitive_cube_add(size=2)
+          cube = bpy.context.object
+          cube.rotation_euler = (0.25, 0.35, 0.5)
+          mat = bpy.data.materials.new('Test material')
+          mat.use_nodes = True
+          mat.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value = (0.04, 0.45, 0.65, 1)
+          cube.data.materials.append(mat)
+          bpy.ops.object.camera_add(location=(5,-7,4))
+          cam = bpy.context.object
+          cam.rotation_euler = (-cam.location).to_track_quat('-Z','Y').to_euler()
+          scene.camera = cam
+          bpy.ops.object.light_add(type='AREA',location=(3,-4,6))
+          light = bpy.context.object
+          light.data.energy = 1000
+          light.data.shape = 'DISK'
+          light.data.size = 5
+          light.rotation_euler = (-light.location).to_track_quat('-Z','Y').to_euler()
+          scene.world = bpy.data.worlds.new('World')
+          scene.world.use_nodes = True
+          scene.world.node_tree.nodes['Background'].inputs[0].default_value = (0.15,0.15,0.15,1)
+          scene.render.image_settings.file_format = 'PNG'
+          for name,w,h in [('long',640,360),('short',360,640)]:
+              scene.render.resolution_x=w
+              scene.render.resolution_y=h
+              scene.render.resolution_percentage=100
+              scene.render.filepath='/tmp/'+name+'.png'
+              bpy.ops.render.render(write_still=True)
+          PY
+          blender -b --python-exit-code 1 --python /tmp/blender_test.py
+          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 /tmp/long.png)" = "640,360"
+          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 /tmp/short.png)" = "360,640"
+          echo "BLENDER_CPU_DUAL_RENDER_PASS"
+      - name: Privacidade
+        run: echo "Somente cena sintetica. Nenhuma midia ou artefato publicado."
