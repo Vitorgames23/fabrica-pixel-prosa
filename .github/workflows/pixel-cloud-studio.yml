@@ -44,17 +44,19 @@ jobs:
           MODE: ${{ inputs.mode }}
         run: |
           set -eu
-          if [ "$EVENT" = push ] || [ "$MODE" = self-test ]; then
-            .studio-venv/bin/python cloud-studio/editorial_v2.py --model voice/pt_BR-cadu-medium.onnx --self-test
-          else
-            .studio-venv/bin/python cloud-studio/editorial_v2.py --model voice/pt_BR-cadu-medium.onnx
-          fi
+          test_flag=""
+          if [ "$EVENT" = push ] || [ "$MODE" = self-test ]; then test_flag="--self-test"; fi
+          status=0
+          for variant in long short; do
+            .studio-venv/bin/python cloud-studio/editorial_v2.py --model voice/pt_BR-cadu-medium.onnx --variant "$variant" --output "cloud-output/$variant" $test_flag || status=1
+          done
+          exit "$status"
       - name: Guardar somente relatório técnico
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pixel-cloud-qa-${{ github.run_id }}
-          path: cloud-output/report.json
+          path: cloud-output/*/report.json
           if-no-files-found: warn
           retention-days: 1
       - name: Guardar prévia privada para revisão
@@ -63,11 +65,11 @@ jobs:
         with:
           name: pixel-cloud-preview-${{ github.run_id }}
           path: |
-            cloud-output/narration.wav
-            cloud-output/preview.mp4
-            cloud-output/captions.srt
-            cloud-output/thumbnail.png
-            cloud-output/rights.json
-            cloud-output/handoff.json
+            cloud-output/*/narration.wav
+            cloud-output/*/preview.mp4
+            cloud-output/*/captions.srt
+            cloud-output/*/thumbnail.png
+            cloud-output/*/rights.json
+            cloud-output/*/handoff.json
           if-no-files-found: ignore
           retention-days: 1

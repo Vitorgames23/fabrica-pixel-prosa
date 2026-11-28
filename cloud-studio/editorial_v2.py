@@ -14,19 +14,23 @@ def timestamp(s):
     m=round(s*1000); return f"{m//3600000:02}:{m//60000%60:02}:{m//1000%60:02},{m%1000:03}"
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def main():
-    a=argparse.ArgumentParser(); a.add_argument('--self-test',action='store_true'); a.add_argument('--model',type=P,required=True); a.add_argument('--output',type=P,default=P('cloud-output')); args=a.parse_args()
-    out=args.output; out.mkdir(parents=True,exist_ok=True)
+    a=argparse.ArgumentParser(); a.add_argument('--self-test',action='store_true'); a.add_argument('--model',type=P,required=True); a.add_argument('--output',type=P,default=P('cloud-output')); a.add_argument('--variant',choices=['long','short'],default='long'); args=a.parse_args()
+    short=args.variant=='short'; width,height=(1080,1920) if short else (1920,1080); out=args.output; out.mkdir(parents=True,exist_ok=True)
     date=datetime.datetime.now(ZoneInfo('America/Sao_Paulo')).date().isoformat()
-    r={'date':date,'mode':'self_test' if args.self_test else 'editorial_draft','status':'BLOCKED','upload_allowed':False,'visuals':'original motion typography, not gameplay','publication':'not_attempted'}
+    r={'date':date,'mode':'self_test' if args.self_test else 'editorial_draft','status':'BLOCKED','upload_allowed':False,'visuals':'original motion typography, not gameplay','publication':'not_attempted','variant':args.variant,'dimensions':[width,height],'privacy':'private'}
     try:
         if args.self_test:
             data={'channel':'Pixel Prosa','title':'Teste de produção neural','script':'Hoje vamos testar uma narração em português brasileiro, com legendas sincronizadas e cartões visuais. Cada trecho recebe sua própria duração, medida a partir do áudio gerado. Esta prévia técnica não é um vídeo editorial pronto. A publicação continua bloqueada até que a revisão humana e os direitos estejam confirmados.','sources':[]}
         else:
             path=P('cloud-studio/approved')/(date+'.json')
             if not path.is_file():
-                r['reason']='No approved public script for this date'; return
+                r['reason']='No approved private script for this date'; return
             data=json.loads(path.read_text(encoding='utf-8'))
             r['format']=validate(data,date)
+            if short: data={**data,'title':data['short_title'],'script':data['short_script'],'description':data.get('short_description',data.get('description',''))}
+        if args.self_test and short:
+            data['title']='Short técnico privado'
+            data['script']='Este é o teste vertical do Pixel Prosa. A narração e as legendas são próprias deste formato. Nenhuma partida foi simulada. Esta prévia verifica as dimensões, o áudio e a renderização. Não é um vídeo aprovado para publicação.'
         card=args.model.parent/'MODEL_CARD'; content=card.read_text(encoding='utf-8')
         if 'lessac' in content.lower() or 'ryan' in content.lower() or 'rdh' not in content.lower() or 'cc0' not in content.lower(): raise ValueError('Voice training chain not verified: expected Cadu CC0/rdh revision')
         r['voice']={'name':'pt_BR-cadu-medium','model_sha256':sha(args.model),'model_card':content,'source':'https://huggingface.co/rhasspy/piper-voices','license_check':'CC0/rdh card; human rights review still required'}
@@ -46,14 +50,33 @@ def main():
             with wave.open(str(wav),'wb') as f: voice.synthesize_wav(s,f)
             with wave.open(str(wav),'rb') as f: duration=f.getnframes()/f.getframerate()
             if duration<=0: raise ValueError('Empty speech segment')
-            image=Image.new('RGB',(1280,720),(15,25,43)); draw=ImageDraw.Draw(image)
-            draw.rectangle((0,0,1280,14),fill=(46,192,185)); draw.text((70,58),'PIXEL PROSA  /  PRÉVIA',font=ImageFont.truetype(bold,30),fill=(46,192,185))
-            draw.text((70,145),data['title'][:55],font=ImageFont.truetype(bold,39),fill='white')
-            lines=textwrap.wrap(s,width=42); f=ImageFont.truetype(font,43)
-            for j,line in enumerate(lines): draw.text((70,258+j*57),line,font=f,fill=(230,239,249))
-            draw.rectangle((70,648,1210,657),fill=(46,59,80)); draw.rectangle((70,648,70+int(1140*(i+1)/len(pieces)),657),fill=(46,192,185))
+            image=Image.new('RGB',(width,height),(15,25,43)); draw=ImageDraw.Draw(image)
+            margin=90 if short else 110
+            draw.rectangle((0,0,width,18),fill=(46,192,185))
+            draw.text((margin,100),'PIXEL PROSA  /  PRÉVIA',font=ImageFont.truetype(bold,42),fill=(46,192,185))
+            def wrap_pixels(text,font,max_width):
+                lines=[]; line=''
+                for word in text.split():
+                    candidate=(line+' '+word).strip()
+                    if line and draw.textlength(candidate,font=font)>max_width:
+                        lines.append(line); line=word
+                    else: line=candidate
+                if line: lines.append(line)
+                return lines
+            tf=ImageFont.truetype(bold,54 if short else 62)
+            for j,line in enumerate(wrap_pixels(data['title'],tf,width-2*margin)[:3]):
+                draw.text((margin,250+j*76 if short else 200+j*80),line,font=tf,fill='white')
+            f=ImageFont.truetype(font,62 if short else 60)
+            lines=wrap_pixels(s,f,width-2*margin)
+            if any(draw.textlength(line,font=f)>width-2*margin for line in lines): raise ValueError('Text exceeds visual safe area')
+            y=(height-len(lines)*82)//2+40
+            for j,line in enumerate(lines):
+                draw.text((margin,y+j*82),line,font=f,fill=(230,239,249))
+            bottom=height-200 if short else height-100
+            draw.rectangle((margin,bottom,width-margin,bottom+12),fill=(46,59,80))
+            draw.rectangle((margin,bottom,margin+int((width-2*margin)*(i+1)/len(pieces)),bottom+12),fill=(46,192,185))
             image.save(png)
-            run(['ffmpeg','-nostdin','-y','-v','error','-loop','1','-framerate','24','-i',str(png),'-i',str(wav),'-vf','scale=1280:720,format=yuv420p','-c:v','libx264','-preset','ultrafast','-threads','2','-c:a','aac','-ar','48000','-ac','2','-shortest',str(mp4)])
+            run(['ffmpeg','-nostdin','-y','-v','error','-loop','1','-framerate','24','-i',str(png),'-i',str(wav),'-vf',f'scale={width}:{height},format=yuv420p','-c:v','libx264','-preset','ultrafast','-threads','2','-c:a','aac','-ar','48000','-ac','2','-shortest',str(mp4)])
             timeline.append({'text':s,'start':elapsed,'end':elapsed+duration}); elapsed+=duration
         concat=work/'concat.txt'; concat.write_text(''.join(f"file '{i:03}.mp4'\n" for i in range(len(pieces))))
         raw=out/'raw.mp4'; video=out/'preview.mp4'
@@ -76,10 +99,15 @@ def main():
         _,log=run(['ffmpeg','-nostdin','-hide_banner','-i',str(video),'-map','0:a:0','-af','silencedetect=noise=-45dB:d=2,loudnorm=I=-15:TP=-1:LRA=11:print_format=json','-f','null','-'])
         m=re.findall(r'\{\s*"input_i".*?\}',log,re.S); r['audio']=json.loads(m[-1]); r['silences_seconds']=[float(x) for x in re.findall(r'silence_duration:\s*([0-9.]+)',log)]
         run(['ffmpeg','-nostdin','-v','error','-i',str(video),'-map','0:v:0','-map','0:a:0','-f','null','-']); r['decode']='passed'
-        r['sha256']=sha(video); r['duration_target_met']=160<=r['duration']<=175
+        r['sha256']=sha(video); r['duration_target_met']=(35<=r['duration']<=60) if short else (160<=r['duration']<=175)
+        stream=next(x for x in meta['streams'] if x['codec_type']=='video')
+        r['actual_dimensions']=[stream['width'],stream['height']]
+        if r['actual_dimensions']!=[width,height]: raise ValueError('Wrong video dimensions')
         if not (-18<=float(r['audio']['input_i'])<=-12 and float(r['audio']['input_tp'])<=-1) or r['silences_seconds']: raise ValueError('Audio QA failed')
         r['status']='TECHNICAL_TEST_PASSED' if args.self_test else 'REVIEW_REQUIRED'; r['remaining']=['listen to speech and verify subtitle timing','verify rights and sources','confirm editorial duration and real footage if needed','authorize exact channel before upload']
-        if not args.self_test: handoff(out,data,r)
+        if not args.self_test:
+            if not r['duration_target_met']: raise ValueError('Editorial duration outside target; revise script or pacing')
+            handoff(out,data,r)
     except Exception as exc:
         r.update(status='BLOCKED',reason=str(exc)); raise
     finally:
