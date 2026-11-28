@@ -25,6 +25,9 @@ jobs:
           scene.render.engine = 'CYCLES'
           scene.cycles.device = 'CPU'
           scene.cycles.samples = 8
+          scene.cycles.use_denoising = False
+          for layer in scene.view_layers:
+              layer.cycles.use_denoising = False
           bpy.ops.mesh.primitive_cube_add(size=2)
           cube = bpy.context.object
           cube.rotation_euler = (0.25, 0.35, 0.5)
