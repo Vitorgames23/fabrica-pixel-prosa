@@ -2,11 +2,11 @@ name: Pixel Prosa - executor independente
 on:
   push:
     branches: [main]
-    paths: ['cloud-studio/worker.py', 'cloud-studio/editorial_v2.py', '.github/workflows/pixel-cloud-studio.yml']
+    paths: ['cloud-studio/worker.py', 'cloud-studio/editorial_v2.py', 'cloud-studio/editorial_policy.py', '.github/workflows/pixel-cloud-studio.yml']
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Teste técnico ou prévia de roteiro público aprovado'
+        description: 'Teste técnico ou prévia de roteiro privado aprovado'
         type: choice
         options: [self-test, draft]
         default: self-test
@@ -23,6 +23,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Exigir repositório privado
+        env:
+          IS_PRIVATE: ${{ github.event.repository.private }}
+        run: test "$IS_PRIVATE" = "true"
       - name: Instalar ferramentas livres
         run: |
           sudo apt-get update -qq
@@ -53,7 +57,7 @@ jobs:
           path: cloud-output/report.json
           if-no-files-found: warn
           retention-days: 1
-      - name: Guardar prévia de teste ou roteiro expressamente público
+      - name: Guardar prévia privada para revisão
         if: success()
         uses: actions/upload-artifact@v4
         with:
@@ -64,5 +68,6 @@ jobs:
             cloud-output/captions.srt
             cloud-output/thumbnail.png
             cloud-output/rights.json
+            cloud-output/handoff.json
           if-no-files-found: ignore
           retention-days: 1

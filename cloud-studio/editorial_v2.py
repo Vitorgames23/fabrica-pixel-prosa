@@ -4,6 +4,7 @@ import argparse, datetime, hashlib, json, os, pathlib, re, subprocess, textwrap,
 from zoneinfo import ZoneInfo
 from piper import PiperVoice
 from PIL import Image, ImageDraw, ImageFont
+from editorial_policy import validate, handoff
 P=pathlib.Path
 def run(args):
     x=subprocess.run(args,capture_output=True,text=True,timeout=180)
@@ -25,9 +26,7 @@ def main():
             if not path.is_file():
                 r['reason']='No approved public script for this date'; return
             data=json.loads(path.read_text(encoding='utf-8'))
-            if data.get('approved') is not True or data.get('public_source') is not True or data.get('date')!=date or data.get('channel')!='Pixel Prosa': raise ValueError('Approval/date/channel missing')
-            if not isinstance(data.get('sources'),list) or not data['sources'] or any(not isinstance(x,str) or not x.startswith('https://') for x in data['sources']): raise ValueError('Source URLs required')
-            if not 330<=len(data['script'].split())<=390: raise ValueError('Word count must be 330–390')
+            r['format']=validate(data,date)
         card=args.model.parent/'MODEL_CARD'; content=card.read_text(encoding='utf-8')
         if 'lessac' in content.lower() or 'ryan' in content.lower() or 'rdh' not in content.lower() or 'cc0' not in content.lower(): raise ValueError('Voice training chain not verified: expected Cadu CC0/rdh revision')
         r['voice']={'name':'pt_BR-cadu-medium','model_sha256':sha(args.model),'model_card':content,'source':'https://huggingface.co/rhasspy/piper-voices','license_check':'CC0/rdh card; human rights review still required'}
@@ -80,6 +79,7 @@ def main():
         r['sha256']=sha(video); r['duration_target_met']=160<=r['duration']<=175
         if not (-18<=float(r['audio']['input_i'])<=-12 and float(r['audio']['input_tp'])<=-1) or r['silences_seconds']: raise ValueError('Audio QA failed')
         r['status']='TECHNICAL_TEST_PASSED' if args.self_test else 'REVIEW_REQUIRED'; r['remaining']=['listen to speech and verify subtitle timing','verify rights and sources','confirm editorial duration and real footage if needed','authorize exact channel before upload']
+        if not args.self_test: handoff(out,data,r)
     except Exception as exc:
         r.update(status='BLOCKED',reason=str(exc)); raise
     finally:
