@@ -1,17 +1,9 @@
-name: Pixel Prosa - executor independente
+name: Pixel Prosa - testes técnicos públicos
 on:
   push:
     branches: [main]
     paths: ['cloud-studio/worker.py', 'cloud-studio/editorial_v2.py', 'cloud-studio/editorial_policy.py', '.github/workflows/pixel-cloud-studio.yml']
   workflow_dispatch:
-    inputs:
-      mode:
-        description: 'Teste técnico ou prévia de roteiro privado aprovado'
-        type: choice
-        options: [self-test, draft]
-        default: self-test
-  schedule:
-    - cron: '17 15 * * *'
 permissions:
   contents: read
 concurrency:
@@ -23,10 +15,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Exigir repositório privado
-        env:
-          IS_PRIVATE: ${{ github.event.repository.private }}
-        run: test "$IS_PRIVATE" = "true"
       - name: Instalar ferramentas livres
         run: |
           sudo apt-get update -qq
@@ -38,38 +26,12 @@ jobs:
           for file in MODEL_CARD pt_BR-cadu-medium.onnx pt_BR-cadu-medium.onnx.json; do
             curl -fL --retry 2 "$BASE/$file" -o "voice/$file"
           done
-      - name: Executar e verificar prévia
-        env:
-          EVENT: ${{ github.event_name }}
-          MODE: ${{ inputs.mode }}
+      - name: Testar somente conteúdo sintético
         run: |
           set -eu
-          test_flag=""
-          if [ "$EVENT" = push ] || [ "$MODE" = self-test ]; then test_flag="--self-test"; fi
-          status=0
           for variant in long short; do
-            .studio-venv/bin/python cloud-studio/editorial_v2.py --model voice/pt_BR-cadu-medium.onnx --variant "$variant" --output "cloud-output/$variant" $test_flag || status=1
+            .studio-venv/bin/python cloud-studio/editorial_v2.py --model voice/pt_BR-cadu-medium.onnx --variant "$variant" --output "cloud-output/$variant" --self-test
           done
-          exit "$status"
-      - name: Guardar somente relatório técnico
+      - name: Não disponibilizar mídia nem relatórios como artefatos
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pixel-cloud-qa-${{ github.run_id }}
-          path: cloud-output/*/report.json
-          if-no-files-found: warn
-          retention-days: 1
-      - name: Guardar prévia privada para revisão
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pixel-cloud-preview-${{ github.run_id }}
-          path: |
-            cloud-output/*/narration.wav
-            cloud-output/*/preview.mp4
-            cloud-output/*/captions.srt
-            cloud-output/*/thumbnail.png
-            cloud-output/*/rights.json
-            cloud-output/*/handoff.json
-          if-no-files-found: ignore
-          retention-days: 1
+        run: echo "Teste técnico apenas; produção permanece em repositório privado."
