@@ -2,12 +2,13 @@
 """Cloud draft renderer; no account tokens, no uploads, no fabricated gameplay."""
 import argparse, datetime, json, pathlib, re, subprocess, wave, hashlib
 from zoneinfo import ZoneInfo
+from regra_repeticao import conferir_roteiro
 def run(args):
     p=subprocess.run(args,capture_output=True,text=True,timeout=180)
     if p.returncode: raise RuntimeError(p.stderr[-1500:])
     return p.stdout,p.stderr
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--input',type=pathlib.Path); p.add_argument('--output',type=pathlib.Path,default=pathlib.Path('cloud-output')); p.add_argument('--self-test',action='store_true'); a=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('--input',type=pathlib.Path); p.add_argument('--output',type=pathlib.Path,default=pathlib.Path('cloud-output')); p.add_argument('--self-test',action='store_true'); p.add_argument('--fonte-antirrepeticao',nargs=3,action='append',default=[]); a=p.parse_args()
     date=datetime.datetime.now(ZoneInfo('America/Sao_Paulo')).date().isoformat(); out=a.output; out.mkdir(parents=True,exist_ok=True)
     report={'date':date,'mode':'self_test' if a.self_test else 'draft','upload_allowed':False,'publication':'not_attempted','visuals':'static technical preview; no gameplay','voice':'eSpeak PT-BR synthetic draft; review required'}
     try:
@@ -22,6 +23,8 @@ def main():
             script=data['script'].strip(); n=len(script.split()); report['words']=n
             if not 330<=n<=390: raise ValueError('Expected 330–390 words')
         if len(script)>12000 or not script: raise ValueError('Invalid script')
+        if not a.self_test:
+            report['antirrepeticao']=conferir_roteiro(data,script,a.fonte_antirrepeticao)
         txt=out/'script.txt'; txt.write_text(script,encoding='utf-8'); wav=out/'narration.wav'; mp4=out/'preview.mp4'
         run(['espeak','-v','pt-br','-s','155','-f',str(txt),'-w',str(wav)])
         with wave.open(str(wav),'rb') as w: report['narration_seconds']=round(w.getnframes()/w.getframerate(),3)
