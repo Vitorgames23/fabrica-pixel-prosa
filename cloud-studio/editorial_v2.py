@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 from piper import PiperVoice
 from PIL import Image, ImageDraw, ImageFont
 from editorial_policy import validate, handoff
+from regra_repeticao import conferir_roteiro
 P=pathlib.Path
 def run(args):
     x=subprocess.run(args,capture_output=True,text=True,timeout=180)
@@ -14,7 +15,7 @@ def timestamp(s):
     m=round(s*1000); return f"{m//3600000:02}:{m//60000%60:02}:{m//1000%60:02},{m%1000:03}"
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def main():
-    a=argparse.ArgumentParser(); a.add_argument('--self-test',action='store_true'); a.add_argument('--model',type=P,required=True); a.add_argument('--output',type=P,default=P('cloud-output')); a.add_argument('--variant',choices=['long','short'],default='long'); args=a.parse_args()
+    a=argparse.ArgumentParser(); a.add_argument('--self-test',action='store_true'); a.add_argument('--model',type=P,required=True); a.add_argument('--output',type=P,default=P('cloud-output')); a.add_argument('--variant',choices=['long','short'],default='long'); a.add_argument('--fonte-antirrepeticao',nargs=3,action='append',default=[]); args=a.parse_args()
     short=args.variant=='short'; width,height=(1080,1920) if short else (1920,1080); out=args.output; out.mkdir(parents=True,exist_ok=True)
     date=datetime.datetime.now(ZoneInfo('America/Sao_Paulo')).date().isoformat()
     r={'date':date,'mode':'self_test' if args.self_test else 'editorial_draft','status':'BLOCKED','upload_allowed':False,'visuals':'original motion typography, not gameplay','publication':'not_attempted','variant':args.variant,'dimensions':[width,height],'privacy':'private'}
@@ -31,6 +32,8 @@ def main():
         if args.self_test and short:
             data['title']='Short técnico privado'
             data['script']='Este é o teste vertical do Pixel Prosa. A narração e as legendas são próprias deste formato. Nenhuma partida foi simulada. Esta prévia verifica as dimensões, o áudio e a renderização. Não é um vídeo aprovado para publicação.'
+        if not args.self_test:
+            r['antirrepeticao']=conferir_roteiro(data,data['script'].strip(),args.fonte_antirrepeticao,short=short)
         card=args.model.parent/'MODEL_CARD'; content=card.read_text(encoding='utf-8')
         if 'lessac' in content.lower() or 'ryan' in content.lower() or 'rdh' not in content.lower() or 'cc0' not in content.lower(): raise ValueError('Voice training chain not verified: expected Cadu CC0/rdh revision')
         r['voice']={'name':'pt_BR-cadu-medium','model_sha256':sha(args.model),'model_card':content,'source':'https://huggingface.co/rhasspy/piper-voices','license_check':'CC0/rdh card; human rights review still required'}
