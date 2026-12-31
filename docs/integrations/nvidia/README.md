@@ -27,3 +27,7 @@ Usar skills de vídeo apenas como planejamento até existir um executor NVIDIA r
 
 ## Política de alterações
 Esta integração foi preparada em branch isolada. Não fazer merge, deploy, alteração de canal, treinamento remoto, instalação ou gasto sem autorização explícita.
+
+
+## Painel para celular
+Abra [mobile.html](./mobile.html) no navegador para consultar a matriz de compatibilidade e os links oficiais das skills NVIDIA. É uma página estática, sem login, sem chamadas automáticas e sem execução de modelos.
